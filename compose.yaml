@@ -1,0 +1,36 @@
+services:            # each entry = one container (docker run)
+  db:            # becomes the host name on the network (like --name)
+    image: postgres:17-alpine       # use an existing image
+    environment:
+      - POSTGRES_DB=${DATABASE_NAME}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "${POSTGRES_USERNAME}", "-d", "${DATABASE_NAME}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+  notes:
+    build: ./notes
+    image: ghcr.io/the-scientist99/notes:1.0
+    develop:
+      watch:
+        - action: rebuild
+          path: ./notes/src
+        - action: rebuild
+          path: ./notes/pom.xml
+    environment:
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://db:5432/${DATABASE_NAME}
+      - SPRING_DATASOURCE_USERNAME=${POSTGRES_USERNAME}
+      - SPRING_DATASOURCE_PASSWORD=${POSTGRES_PASSWORD}
+    ports:
+      - "8080:8080"
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:             # named volumes this project uses
+  pgdata:
